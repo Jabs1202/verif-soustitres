@@ -36,11 +36,15 @@ cd verif-soustitres
 
 ## Utilisation
 
+
 ```bash
-bash verif_soustitres_rapport.sh /chemin/vers/films
+bash verif_soustitres_rapport.sh .
 ```
 
-Le script parcourt le dossier et tous ses sous-dossiers. On peut aussi lui donner un ou plusieurs fichiers :
+Attention de mettre le fichier .sh dans le dossier où il y a les médias à analyser.
+Le script parcourt le dossier et tous ses sous-dossiers.
+
+On peut aussi lui donner un ou plusieurs fichiers :
 
 ```bash
 bash verif_soustitres_rapport.sh "Film 1.mkv" "Film 2.mkv"
@@ -58,7 +62,7 @@ tail -f rapport_soustitres.txt
 Une barre de progression s'affiche pendant l'analyse, puis le rapport est enregistré dans `rapport_soustitres.txt` :
 
 - le dossier personnel, puis dans `/tmp` si le dossier n'est pas accessible en écriture ;
-- une copie est faite dans `/DATA/Documents` si ce dossier existe (ZimaOS).
+- une copie est faite dans `/DATA/Documents` dans le dossier (ZimaOS).
 
 Le chemin exact est affiché à la fin.
 
