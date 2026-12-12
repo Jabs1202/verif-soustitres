@@ -1,24 +1,24 @@
-# verif-soustitres
+# 🎬 verif-soustitres
 
 Script Bash qui vérifie que les sous-titres d'une bibliothèque vidéo (Jellyfin, Plex, NAS…) sont **réellement présents et lisibles**.
 
 Il ne se contente pas de lire les métadonnées : il **décode chaque piste de sous-titres** avec ffmpeg, comme le ferait un lecteur, puis donne un verdict par fichier avec sa justification.
 
-## Ce que le script détecte
+## 🔍 Ce que le script détecte
 
-- Pistes de sous-titres déclarées mais vides ou corrompues
-- Sous-titres qui s'arrêtent avant la fin du film
-- Pistes « forcées » uniquement (seuls les passages en langue étrangère sont traduits)
-- Absence de sous-titres dans la langue principale (français par défaut)
-- Texte avec un encodage cassé (`Ã©` à la place de `é`)
-- Films en langue étrangère sans aucun sous-titre
-- Numérotation d'épisodes mal formée (`E010`, `E1`, `EP1`)
+- 🗑️ Pistes de sous-titres déclarées mais vides ou corrompues
+- ✂️ Sous-titres qui s'arrêtent avant la fin du film
+- 🌍 Pistes « forcées » uniquement (seuls les passages en langue étrangère sont traduits)
+- 🇫🇷 Absence de sous-titres dans la langue principale (français par défaut)
+- 🔤 Texte avec un encodage cassé (`Ã©` à la place de `é`)
+- 🚫 Films en langue étrangère sans aucun sous-titre
+- 🔢 Numérotation d'épisodes mal formée (`E010`, `E1`, `EP1`)
 
 Les films dont l'audio est uniquement en français ne sont pas signalés : ils n'ont pas besoin de sous-titres.
 
 Formats pris en charge : `.mkv`, `.mp4`, `.m4v`, `.avi`, `.mov`, sous-titres texte (SRT, ASS, WebVTT, mov_text) et image (PGS des Blu-ray, VobSub des DVD), ainsi que les fichiers externes (`Film.fr.srt`…).
 
-## Prérequis
+## 📋 Prérequis
 
 Le script fonctionne sur Linux (toutes distributions, NAS comme ZimaOS, Synology, Unraid…) et macOS.
 
@@ -32,14 +32,14 @@ Logiciels nécessaires :
 
 Les autres outils utilisés (`awk`, `grep`, `sed`, `find`, `sort`…) sont présents d'origine sur Linux et macOS.
 
-### Debian / Ubuntu
+### 🐧 Debian / Ubuntu
 
 ```bash
 sudo apt update
 sudo apt install bash git ffmpeg
 ```
 
-### Fedora
+### 🎩 Fedora
 
 ```bash
 sudo dnf install bash git ffmpeg
@@ -52,13 +52,13 @@ sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-releas
 sudo dnf install ffmpeg --allowerasing
 ```
 
-### Arch / Manjaro
+### 🏔️ Arch / Manjaro
 
 ```bash
 sudo pacman -S --needed bash git ffmpeg
 ```
 
-### macOS
+### 🍎 macOS
 
 Installer Homebrew (une seule fois), puis les logiciels :
 
@@ -67,7 +67,7 @@ Installer Homebrew (une seule fois), puis les logiciels :
 brew install git ffmpeg
 ```
 
-### NAS (ZimaOS, Synology, Unraid…)
+### 🗄️ NAS (ZimaOS, Synology, Unraid…)
 
 `bash` et `git` sont généralement déjà présents. Vérifier si `ffmpeg` l'est aussi :
 
@@ -78,7 +78,7 @@ ffprobe -version
 
 S'il manque, l'installer depuis le centre d'applications ou de paquets du NAS.
 
-### Vérification
+### ✅ Vérification
 
 ```bash
 bash --version
@@ -89,14 +89,14 @@ ffprobe -version
 
 Le script vérifie aussi au démarrage que `ffmpeg` et `ffprobe` sont bien installés.
 
-## Installation
+## 📥 Installation
 
 ```bash
 git clone https://github.com/Jabs1202/verif-soustitres.git
 cd verif-soustitres
 ```
 
-## Utilisation
+## 🚀 Utilisation
 
 ```bash
 sudo bash verif_soustitres_rapport.sh .
@@ -119,7 +119,7 @@ sudo nohup bash /chemin/du/script/verif_soustitres_rapport.sh /chemin/vers/films
 tail -f /chemin/du/script/rapport_soustitres.txt
 ```
 
-## Résultat
+## 📄 Résultat
 
 Une barre de progression s'affiche pendant l'analyse, puis le rapport `rapport_soustitres.txt` est enregistré :
 
@@ -153,12 +153,12 @@ Bilan : 224 OK, 12 incomplet(s), 36 avec problème(s), 30 avec remarque(s) — d
 
 | Verdict | Signification |
 |---|---|
-| `OK` | Sous-titres complets dans la langue principale, ou audio déjà en français |
-| `INCOMPLET` | Sous-titres utilisables, mais pas dans la langue principale |
-| `PROBLÈME` | Aucun sous-titre complet, piste vide, corrompue ou coupée, encodage cassé |
+| ✅ `OK` | Sous-titres complets dans la langue principale, ou audio déjà en français |
+| 🟠 `INCOMPLET` | Sous-titres utilisables, mais pas dans la langue principale |
+| ❌ `PROBLÈME` | Aucun sous-titre complet, piste vide, corrompue ou coupée, encodage cassé |
 | `ℹ` | Remarque sans gravité (langue secondaire absente, nommage…) |
 
-## Configuration
+## ⚙️ Configuration
 
 En haut du script, sections `# Seuils` et `# Langues attendues` :
 
@@ -179,16 +179,16 @@ LANGUE_SECONDAIRE="eng"
 
 Ne pas ajouter `set -u` au script : avec le Bash 3.2 de macOS, il le fait planter sur les listes vides.
 
-## Durée
+## ⏱️ Durée
 
 Chaque fichier est lu deux fois au maximum. Compter environ 47 minutes pour 670 fichiers sur un NAS avec disques durs. C'est plus lent depuis un PC à travers le réseau.
 
-## Limites
+## ⚠️ Limites
 
 - La langue audio est lue dans l'étiquette de la piste : une piste audio française sans langue indiquée (`und`) sera considérée comme étrangère.
 - Les fautes de frappe dans les noms de fichiers ne sont pas détectées.
 - Lancé avec `sudo`, le rapport appartient à `root` : il reste lisible par tous, mais il faut `sudo` pour le supprimer ou le modifier.
 
-## Sécurité
+## 🔒 Sécurité
 
 Le script est en lecture seule : il ne modifie, ne déplace et ne supprime aucun fichier vidéo. Ses fichiers de travail sont créés dans un dossier temporaire supprimé à la fin.
