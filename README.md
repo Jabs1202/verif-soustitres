@@ -20,12 +20,22 @@ Formats pris en charge : `.mkv`, `.mp4`, `.m4v`, `.avi`, `.mov`, sous-titres tex
 
 ## Prérequis
 
-- Linux avec Bash 4 ou plus
-- `ffmpeg` et `ffprobe`
+Le script fonctionne sur tous les systèmes qui ont Bash :
 
-```bash
-sudo apt install ffmpeg
-```
+- Linux (toutes distributions, NAS comme ZimaOS, Synology, Unraid…)
+- macOS (le Bash 3.2 fourni d'origine suffit)
+- Windows via WSL ou Git Bash
+
+Il faut seulement installer `ffmpeg`, qui fournit aussi `ffprobe` :
+
+| Système | Commande |
+|---|---|
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+| Fedora | `sudo dnf install ffmpeg` |
+| Arch | `sudo pacman -S ffmpeg` |
+| macOS | `brew install ffmpeg` |
+
+Le script vérifie au démarrage que `ffmpeg` et `ffprobe` sont bien installés.
 
 ## Installation
 
@@ -36,37 +46,43 @@ cd verif-soustitres
 
 ## Utilisation
 
-
 ```bash
-bash verif_soustitres_rapport.sh .
+sudo bash verif_soustitres_rapport.sh /chemin/vers/films
 ```
 
-Attention de mettre le fichier .sh dans le dossier où il y a les médias à analyser.
-Le script parcourt le dossier et tous ses sous-dossiers.
+`sudo` est nécessaire si le dossier du script n'est pas accessible en écriture pour votre utilisateur (cas fréquent sur un NAS). Sinon, `bash verif_soustitres_rapport.sh …` suffit.
 
-On peut aussi lui donner un ou plusieurs fichiers :
+Le script peut être lancé depuis n'importe quel dossier : le rapport est toujours créé à côté du script.
+
+Le script parcourt le dossier et tous ses sous-dossiers. On peut aussi lui donner un ou plusieurs fichiers :
 
 ```bash
-bash verif_soustitres_rapport.sh "Film 1.mkv" "Film 2.mkv"
+sudo bash verif_soustitres_rapport.sh "Film 1.mkv" "Film 2.mkv"
 ```
 
 Pour une grosse bibliothèque, le lancer en arrière-plan (il continue même si le terminal est fermé) :
 
 ```bash
-nohup bash verif_soustitres_rapport.sh /chemin/vers/films > /dev/null 2>&1 &
-tail -f rapport_soustitres.txt
+sudo nohup bash /chemin/du/script/verif_soustitres_rapport.sh /chemin/vers/films > /dev/null 2>&1 &
+tail -f /chemin/du/script/rapport_soustitres.txt
 ```
 
 ## Résultat
 
-Une barre de progression s'affiche pendant l'analyse, puis le rapport est enregistré dans `rapport_soustitres.txt` :
+Une barre de progression s'affiche pendant l'analyse, puis le rapport `rapport_soustitres.txt` est enregistré :
 
-- le dossier personnel, puis dans `/tmp` si le dossier n'est pas accessible en écriture ;
-- une copie est faite dans `/DATA/Documents` dans le dossier (ZimaOS).
+- **dans le dossier du script**, même si le script est lancé depuis un autre dossier ou via un lien ;
+- si ce dossier n'est pas accessible en écriture : dans le dossier personnel, sinon dans `/tmp`, avec un message conseillant de relancer le script avec `sudo` ;
+- **une copie de secours** est toujours faite dans `/tmp/rapport_soustitres.txt` (lisible par tous, même si le script a été lancé avec `sudo`). Elle est effacée au redémarrage de la machine.
 
-Le chemin exact est affiché à la fin.
+Les chemins exacts sont affichés à la fin :
 
-Exemple :
+```
+Rapport enregistré : /DATA/raid/Jellyfin/rapport_soustitres.txt
+Copie de secours : /tmp/rapport_soustitres.txt
+```
+
+Exemple de rapport :
 
 ```
 [PROBLÈME]  Drive.mkv
@@ -92,14 +108,24 @@ Bilan : 224 OK, 12 incomplet(s), 36 avec problème(s), 30 avec remarque(s) — d
 
 ## Configuration
 
-En haut du script :
+En haut du script, sections `# Seuils` et `# Langues attendues` :
 
 ```bash
-LANGUE_PRINCIPALE="fre"   # sous-titres complets attendus
-LANGUE_SECONDAIRE="eng"   # si absente : simple remarque
-SEUIL_COUVERTURE=85       # % du film en dessous duquel les sous-titres sont considérés comme coupés
-SEUIL_FORCEE=50           # nombre de sous-titres en dessous duquel une piste est considérée comme forcée
+SEUIL_COUVERTURE=85
+SEUIL_FORCEE=50
+
+LANGUE_PRINCIPALE="fre"
+LANGUE_SECONDAIRE="eng"
 ```
+
+| Réglage | Rôle |
+|---|---|
+| `SEUIL_COUVERTURE` | % du film en dessous duquel les sous-titres sont considérés comme coupés |
+| `SEUIL_FORCEE` | Nombre de sous-titres en dessous duquel une piste (film de plus de 20 min) est considérée comme forcée |
+| `LANGUE_PRINCIPALE` | Langue dans laquelle des sous-titres complets sont attendus |
+| `LANGUE_SECONDAIRE` | Si elle est absente, simple remarque |
+
+Ne pas ajouter `set -u` au script : avec le Bash 3.2 de macOS, il le fait planter sur les listes vides.
 
 ## Durée
 
@@ -109,6 +135,7 @@ Chaque fichier est lu deux fois au maximum. Compter environ 47 minutes pour 670 
 
 - La langue audio est lue dans l'étiquette de la piste : une piste audio française sans langue indiquée (`und`) sera considérée comme étrangère.
 - Les fautes de frappe dans les noms de fichiers ne sont pas détectées.
+- Lancé avec `sudo`, le rapport appartient à `root` : il reste lisible par tous, mais il faut `sudo` pour le supprimer ou le modifier.
 
 ## Sécurité
 

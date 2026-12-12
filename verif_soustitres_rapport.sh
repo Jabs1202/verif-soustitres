@@ -1,63 +1,90 @@
 #!/usr/bin/env bash
-# verif_soustitres_rapport.sh
-# Vérifie que les sous-titres des vidéos sont réellement présents et lisibles
-# en DÉCODANT les pistes (pas en lisant les métadonnées).
-# Donne un verdict par fichier, avec la justification :
-#   OK        : sous-titres complets dans la langue principale (ou audio déjà en français)
-#   INCOMPLET : sous-titres utilisables mais il manque la langue principale
-#   PROBLÈME  : aucun sous-titre complet, piste vide/corrompue/coupée, encodage cassé
-# Une piste « forcée » (seulement les passages en langue étrangère) ne compte PAS
-# comme des sous-titres complets.
-#
-# Usage : bash verif_soustitres_rapport.sh fichier.mkv [autre.mp4 ...]
-#         bash verif_soustitres_rapport.sh /chemin/vers/dossier
-# Résultat : affichage à l'écran + rapport_soustitres.txt (dans le dossier courant)
-#
-# Ne modifie aucun fichier vidéo.
+# Vérifie les sous-titres des vidéos et écrit un rapport à côté du script
+# Usage : sudo bash verif_soustitres_rapport.sh <fichier ou dossier> [...]
 
-set -u
-# Le rapport va dans le dossier courant ; si on ne peut pas y écrire, dans le dossier personnel, sinon /tmp
-for d in "$PWD" "${HOME:-/tmp}" /tmp; do
+# Dossier du script
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  cible=$(readlink "$SOURCE")
+  case "$cible" in /*) SOURCE="$cible" ;; *) SOURCE="$(dirname "$SOURCE")/$cible" ;; esac
+done
+DOSSIER_SCRIPT=$(cd "$(dirname "$SOURCE")" && pwd)
+
+# Emplacement du rapport
+
+RAPPORT=""
+for d in "$DOSSIER_SCRIPT" "${HOME:-/tmp}" "${TMPDIR:-/tmp}" /tmp; do
   if touch "$d/.test_ecriture_$$" 2>/dev/null; then rm -f "$d/.test_ecriture_$$"; RAPPORT="$d/rapport_soustitres.txt"; break; fi
 done
-TMP=$(mktemp -d)
+
+# Dossier de travail temporaire
+
+TMP=$(mktemp -d 2>/dev/null || mktemp -d -t verifst)
 trap 'rm -rf "$TMP"' EXIT
 
-SEUIL_COUVERTURE=85   # % : en dessous, les sous-titres s'arrêtent trop tôt
-SEUIL_FORCEE=50       # nb de sous-titres : en dessous (film > 20 min) = piste "forcée" probable
+# Seuils
 
-LANGUE_PRINCIPALE="fre"   # sous-titres complets attendus dans cette langue
-LANGUE_SECONDAIRE="eng"   # si absente : simple remarque
+SEUIL_COUVERTURE=85
+SEUIL_FORCEE=50
+
+# Langues attendues
+
+LANGUE_PRINCIPALE="fre"
+LANGUE_SECONDAIRE="eng"
+
+# Compteurs
 
 nb_ok=0; nb_inc=0; nb_pb=0; nb_info=0
 declare -a liste_pb=() liste_inc=()
 
-# Uniformise les codes de langue : fra/fr/french -> fre, en/english -> eng
+# Passe en minuscules
+
+minuscules() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# Taille d'un fichier
+
+taille_fichier() { stat -c %s "$1" 2>/dev/null || stat -f %z "$1" 2>/dev/null || wc -c < "$1" | tr -d ' '; }
+
+# Uniformise les codes de langue
+
 norm_lang() {
-  case "${1,,}" in
+  local l; l=$(minuscules "$1")
+  case "$l" in
     fre|fra|fr|french|français|francais) echo fre ;;
     eng|en|english|anglais) echo eng ;;
     "") echo und ;;
-    *) echo "${1,,}" ;;
+    *) echo "$l" ;;
   esac
 }
+
+# Nom lisible d'une langue
+
 nom_langue() { case "$1" in fre) echo "français";; eng) echo "anglais";; *) echo "$1";; esac; }
+
+# Secondes -> hh:mm:ss
 
 hms() { awk -v s="$1" 'BEGIN{s=int(s); printf "%02d:%02d:%02d", s/3600, (s%3600)/60, s%60}'; }
 
-# Détecte un texte illisible : encodage cassé (Ã©, Ã¨, â€™...) ou caractère de remplacement
+# Détecte un encodage cassé
+
 encodage_casse() { grep -q -E 'Ã[©¨ª§ ]|â€|�' "$1"; }
+
+# Analyse d'une vidéo
 
 check_file() {
   local f="$1" base dur
   base=$(basename "$f")
   local -a problemes=() incomplets=() infos=() pistes=()
-  local complets=" " forcees=" "   # langues avec piste complète / seulement forcée
+  local complets=" " forcees=" "
+
+  # Durée
 
   dur=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$f" </dev/null)
   dur=${dur%.*}; [[ "$dur" =~ ^[0-9]+$ ]] || dur=0
 
-  # Langue(s) audio : si toutes les pistes audio sont en français, pas besoin de sous-titres
+  # Langues audio
+
   local audio_fr=0 alangs="" a
   while IFS= read -r a; do alangs+="$(norm_lang "$a") "; done < <(
     ffprobe -v error -select_streams a -show_entries stream_tags=language -of csv=p=0 "$f" </dev/null)
@@ -65,7 +92,8 @@ check_file() {
     audio_fr=1
   fi
 
-  # Nommage des épisodes (gêne le classement dans Jellyfin)
+  # Nommage des épisodes
+
   if [[ "$base" =~ [Ss][0-9]+[Ee]0[0-9]{2}[^0-9] ]]; then
     infos+=("nommage : numéro d'épisode sur 3 chiffres avec un zéro en trop (ex. E010 au lieu de E10)")
   elif [[ "$base" =~ [Ss][0-9]+\ ?[Ee][Pp][0-9] ]]; then
@@ -74,7 +102,8 @@ check_file() {
     infos+=("nommage : numéro d'épisode sans zéro devant (ex. E1 au lieu de E01), l'ordre alphabétique sera faux")
   fi
 
-  # Liste des pistes de sous-titres : index|codec|langue|forcée
+  # Pistes de sous-titres
+
   local liste
   liste=$(ffprobe -v error -select_streams s \
             -show_entries stream=index,codec_name:stream_tags=language:stream_disposition=forced \
@@ -85,7 +114,8 @@ check_file() {
                         else if(kv[1]=="tag:language")l=kv[2]; else if(kv[1]=="disposition:forced")fo=kv[2]}
                       print i"|"c"|"l"|"fo}')
 
-  # 1) UN SEUL passage : lecture + décodage de toutes les pistes de sous-titres
+  # Décodage des pistes
+
   local stats=""
   if [ -n "$liste" ]; then
     stats=$(ffprobe -v error -select_streams s -show_packets -show_frames -of compact "$f" \
@@ -101,7 +131,8 @@ check_file() {
   local nerr=0
   [ -s "$TMP/err" ] && nerr=$(wc -l < "$TMP/err")
 
-  # 2) UN SEUL passage : extraction de toutes les pistes texte pour contrôler le contenu
+  # Extraction des pistes texte
+
   local -a args=()
   while IFS='|' read -r idx codec lang forced; do
     [ -z "$idx" ] && continue
@@ -112,7 +143,8 @@ check_file() {
   rm -f "$TMP"/p*.srt
   [ ${#args[@]} -gt 0 ] && ffmpeg -nostdin -v error -y -i "$f" "${args[@]}" 2>/dev/null
 
-  # 3) Analyse piste par piste
+  # Analyse de chaque piste
+
   while IFS='|' read -r idx codec lang forced; do
     [ -z "$idx" ] && continue
     local pk=0 dec=0 first=0 last=0 nom
@@ -157,9 +189,12 @@ check_file() {
     if [ "$ok_piste" -eq 1 ]; then complets+="$lang "; pistes+=("$lang"); fi
   done <<< "$liste"
 
+  # Erreurs de décodage
+
   [ "$nerr" -gt 0 ] && problemes+=("erreurs de lecture pendant le décodage ($nerr) : $(head -1 "$TMP/err")")
 
-  # 4) Sous-titres externes (même nom que la vidéo)
+  # Sous-titres externes
+
   local s nb_ext=0
   for s in "${f%.*}"*.srt "${f%.*}"*.ass "${f%.*}"*.ssa "${f%.*}"*.vtt; do
     [ -f "$s" ] || continue
@@ -171,7 +206,9 @@ check_file() {
     elif encodage_casse "$s"; then
       problemes+=("fichier externe $(basename "$s") : encodage cassé (accents mal affichés)")
     else
-      # langue d'après le nom : Film.fr.srt, Film.en.forced.srt...
+
+      # Langue d'après le nom du fichier
+
       local suffixe el
       suffixe=${s#"${f%.*}"}
       el=$(tr '.' '\n' <<< "$suffixe" | sed -n '2p')
@@ -181,7 +218,8 @@ check_file() {
     fi
   done
 
-  # 5) Langues disponibles
+  # Langues disponibles
+
   local p1="$LANGUE_PRINCIPALE" p2="$LANGUE_SECONDAIRE"
   if [ "$audio_fr" -eq 1 ]; then
     [ -z "${complets// /}" ] && infos+=("audio uniquement en français : pas de sous-titres nécessaires")
@@ -206,7 +244,8 @@ check_file() {
     fi
   fi
 
-  # 6) Verdict
+  # Verdict
+
   if [ ${#problemes[@]} -gt 0 ]; then
     nb_pb=$((nb_pb+1)); liste_pb+=("$base")
     echo "[PROBLÈME]  $base"
@@ -225,11 +264,14 @@ check_file() {
   return 0
 }
 
+# Affiche et ajoute au rapport
+
 ecrire() { cat "$@" | tee -a "$RAPPORT"; }
 
-# Barre de progression (sur stderr, uniquement dans un terminal, jamais dans le rapport)
+# Barre de progression
+
 BARRE=0; [ -t 2 ] && BARRE=1
-barre() {   # barre <octets_faits> <octets_total> <n> <total> <nom>
+barre() {
   [ "$BARRE" -eq 1 ] || return 0
   local fait=$1 tot=$2 n=$3 nt=$4 nom=$5 cols larg=25 pct plein eta="--:--:--" el
   cols=$(tput cols 2>/dev/null || echo 80)
@@ -241,13 +283,22 @@ barre() {   # barre <octets_faits> <octets_total> <n> <total> <nom>
   local txt; txt=$(printf '[%s] %3d%% (%d/%d) reste ~%s  %s' "$b" "$pct" "$n" "$nt" "$eta" "$nom")
   printf '\r\033[K%s' "${txt:0:$((cols-1))}" >&2
 }
+
+# Efface la barre
+
 efface_barre() { [ "$BARRE" -eq 1 ] && printf '\r\033[K' >&2; return 0; }
 
+# Programme principal
+
 main() {
+
+  # En-tête du rapport
+
   : > "$RAPPORT"
   { echo "Vérification des sous-titres — $(date '+%d/%m/%Y %H:%M')"; echo; } | ecrire
 
-  # Liste complète des fichiers d'abord, pour calculer la progression
+  # Liste des vidéos
+
   local -a fichiers=()
   local arg v
   for arg in "$@"; do
@@ -261,9 +312,13 @@ main() {
     fi
   done
 
+  # Taille totale
+
   local total=0 fait=0 n=0 nt=${#fichiers[@]} taille
-  for v in "${fichiers[@]}"; do total=$(( total + $(stat -c %s "$v") )); done
+  for v in "${fichiers[@]}"; do total=$(( total + $(taille_fichier "$v") )); done
   DEBUT=$(date +%s)
+
+  # Analyse des vidéos
 
   for v in "${fichiers[@]}"; do
     n=$((n+1))
@@ -271,9 +326,11 @@ main() {
     check_file "$v" > "$TMP/sortie"
     efface_barre
     ecrire "$TMP/sortie"
-    fait=$(( fait + $(stat -c %s "$v") ))
+    fait=$(( fait + $(taille_fichier "$v") ))
   done
   efface_barre
+
+  # Résumé
 
   {
     echo
@@ -290,18 +347,32 @@ main() {
   } | ecrire
 }
 
+# Vérifications
+
 [ $# -eq 0 ] && { echo "Usage : bash $0 fichier.mkv [...] | dossier"; exit 1; }
-command -v ffprobe >/dev/null || { echo "ffmpeg/ffprobe n'est pas installé"; exit 1; }
+for outil in ffprobe ffmpeg; do
+  command -v "$outil" >/dev/null || { echo "$outil n'est pas installé (paquet « ffmpeg »)"; exit 1; }
+done
+[ -n "$RAPPORT" ] || { echo "Aucun dossier accessible en écriture pour le rapport" >&2; exit 1; }
 main "$@"
-DEST="/DATA/Documents"   # dossier visible dans l'application Files de ZimaOS
+
+# Fin
+
 if [ -s "$RAPPORT" ]; then
   echo
   echo "Rapport enregistré : $RAPPORT"
-  if [ "$(dirname "$RAPPORT")" != "$DEST" ] && [ -d "$DEST" ]; then
-    if cp "$RAPPORT" "$DEST/" 2>/dev/null; then
-      echo "Copie disponible dans Files : $DEST/rapport_soustitres.txt"
+  if [ "$(dirname "$RAPPORT")" != "$DOSSIER_SCRIPT" ]; then
+    echo "(dossier du script $DOSSIER_SCRIPT non accessible en écriture, rapport placé ailleurs : relance le script avec sudo)"
+  fi
+
+  # Copie de secours dans /tmp
+
+  SECOURS="${TMPDIR:-/tmp}"; SECOURS="${SECOURS%/}/rapport_soustitres.txt"
+  if [ "$RAPPORT" != "$SECOURS" ]; then
+    if cp "$RAPPORT" "$SECOURS" 2>/dev/null && chmod a+r "$SECOURS" 2>/dev/null; then
+      echo "Copie de secours : $SECOURS"
     else
-      echo "Copie vers $DEST impossible (permissions). Lance : sudo cp $RAPPORT $DEST/"
+      echo "Copie de secours impossible dans $SECOURS" >&2
     fi
   fi
 else
