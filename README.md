@@ -20,22 +20,74 @@ Formats pris en charge : `.mkv`, `.mp4`, `.m4v`, `.avi`, `.mov`, sous-titres tex
 
 ## Prérequis
 
-Le script fonctionne sur tous les systèmes qui ont Bash :
+Le script fonctionne sur Linux (toutes distributions, NAS comme ZimaOS, Synology, Unraid…) et macOS.
 
-- Linux (toutes distributions, NAS comme ZimaOS, Synology, Unraid…)
-- macOS (le Bash 3.2 fourni d'origine suffit)
-- Windows via WSL ou Git Bash
+Logiciels nécessaires :
 
-Il faut seulement installer `ffmpeg`, qui fournit aussi `ffprobe` :
-
-| Système | Commande |
+| Logiciel | Rôle |
 |---|---|
-| Debian / Ubuntu | `sudo apt install ffmpeg` |
-| Fedora | `sudo dnf install ffmpeg` |
-| Arch | `sudo pacman -S ffmpeg` |
-| macOS | `brew install ffmpeg` |
+| `bash` | Exécute le script (Bash 3.2 ou plus) |
+| `ffmpeg` / `ffprobe` | Lecture et décodage des pistes (`ffprobe` est fourni avec `ffmpeg`) |
+| `git` | Télécharger le script depuis GitHub |
 
-Le script vérifie au démarrage que `ffmpeg` et `ffprobe` sont bien installés.
+Les autres outils utilisés (`awk`, `grep`, `sed`, `find`, `sort`…) sont présents d'origine sur Linux et macOS.
+
+### Debian / Ubuntu
+
+```bash
+sudo apt update
+sudo apt install bash git ffmpeg
+```
+
+### Fedora
+
+```bash
+sudo dnf install bash git ffmpeg
+```
+
+Sur Fedora, `ffmpeg` complet nécessite d'activer le dépôt RPM Fusion :
+
+```bash
+sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+sudo dnf install ffmpeg --allowerasing
+```
+
+### Arch / Manjaro
+
+```bash
+sudo pacman -S --needed bash git ffmpeg
+```
+
+### macOS
+
+Installer Homebrew (une seule fois), puis les logiciels :
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+brew install git ffmpeg
+```
+
+### NAS (ZimaOS, Synology, Unraid…)
+
+`bash` et `git` sont généralement déjà présents. Vérifier si `ffmpeg` l'est aussi :
+
+```bash
+ffmpeg -version
+ffprobe -version
+```
+
+S'il manque, l'installer depuis le centre d'applications ou de paquets du NAS.
+
+### Vérification
+
+```bash
+bash --version
+git --version
+ffmpeg -version
+ffprobe -version
+```
+
+Le script vérifie aussi au démarrage que `ffmpeg` et `ffprobe` sont bien installés.
 
 ## Installation
 
