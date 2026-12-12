@@ -40,14 +40,14 @@ Le script vérifie au démarrage que `ffmpeg` et `ffprobe` sont bien installés.
 ## Installation
 
 ```bash
-git clone https://github.com/TON-PSEUDO/verif-soustitres.git
+git clone https://github.com/Jabs1202/verif-soustitres.git
 cd verif-soustitres
 ```
 
 ## Utilisation
 
 ```bash
-sudo bash verif_soustitres_rapport.sh /chemin/vers/films
+sudo bash verif_soustitres_rapport.sh .
 ```
 
 `sudo` est nécessaire si le dossier du script n'est pas accessible en écriture pour votre utilisateur (cas fréquent sur un NAS). Sinon, `bash verif_soustitres_rapport.sh …` suffit.
