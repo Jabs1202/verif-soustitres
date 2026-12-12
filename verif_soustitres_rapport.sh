@@ -21,7 +21,7 @@ done
 # Dossier de travail temporaire
 
 TMP=$(mktemp -d 2>/dev/null || mktemp -d -t verifst)
-trap 'rm -rf "$TMP"' EXIT
+trap 'arrete_barre; rm -rf "$TMP"' EXIT
 
 # Seuils
 
@@ -80,6 +80,7 @@ check_file() {
 
   # Durée
 
+  etape "📖 infos"
   dur=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$f" </dev/null)
   dur=${dur%.*}; [[ "$dur" =~ ^[0-9]+$ ]] || dur=0
 
@@ -116,6 +117,7 @@ check_file() {
 
   # Décodage des pistes
 
+  etape "🔎 décodage"
   local stats=""
   if [ -n "$liste" ]; then
     stats=$(ffprobe -v error -select_streams s -show_packets -show_frames -of compact "$f" \
@@ -133,6 +135,7 @@ check_file() {
 
   # Extraction des pistes texte
 
+  etape "📝 extraction"
   local -a args=()
   while IFS='|' read -r idx codec lang forced; do
     [ -z "$idx" ] && continue
@@ -195,6 +198,7 @@ check_file() {
 
   # Sous-titres externes
 
+  etape "📂 externes"
   local s nb_ext=0
   for s in "${f%.*}"*.srt "${f%.*}"*.ass "${f%.*}"*.ssa "${f%.*}"*.vtt; do
     [ -f "$s" ] || continue
@@ -271,17 +275,39 @@ ecrire() { cat "$@" | tee -a "$RAPPORT"; }
 # Barre de progression
 
 BARRE=0; [ -t 2 ] && BARRE=1
+TICKER=""
 barre() {
   [ "$BARRE" -eq 1 ] || return 0
-  local fait=$1 tot=$2 n=$3 nt=$4 nom=$5 cols larg=25 pct plein eta="--:--:--" el
+  local fait=$1 tot=$2 n=$3 nt=$4 nom=$5 debut_f=$6 cols larg=15 pct plein eta="--:--:--" el et="" ef
   cols=$(tput cols 2>/dev/null || echo 80)
   [ "$tot" -gt 0 ] && pct=$(( fait * 100 / tot )) || pct=0
   plein=$(( pct * larg / 100 ))
   el=$(( $(date +%s) - DEBUT ))
   [ "$fait" -gt 0 ] && eta=$(hms "$(awk -v e="$el" -v f="$fait" -v t="$tot" 'BEGIN{print e*(t-f)/f}')")
   local b; b=$(printf '%*s' "$plein" '' | tr ' ' '#')$(printf '%*s' $((larg-plein)) '' | tr ' ' '-')
-  local txt; txt=$(printf '[%s] %3d%% (%d/%d) reste ~%s  %s' "$b" "$pct" "$n" "$nt" "$eta" "$nom")
-  printf '\r\033[K%s' "${txt:0:$((cols-1))}" >&2
+  [ -f "$TMP/etape" ] && et=$(cat "$TMP/etape")
+  ef=$(hms $(( $(date +%s) - debut_f )))
+  local txt; txt=$(printf '[%s] %3d%% %d/%d reste ~%s | %s %s | %s' "$b" "$pct" "$n" "$nt" "$eta" "$et" "$ef" "$nom")
+  printf '\r\033[K%s' "${txt:0:$((cols-4))}" >&2
+}
+
+# Étape en cours
+
+etape() { printf '%s' "$1" > "$TMP/etape"; }
+
+# Rafraîchit la barre chaque seconde
+
+demarre_barre() {
+  [ "$BARRE" -eq 1 ] || return 0
+  ( while :; do barre "$@"; sleep 1; done ) &
+  TICKER=$!
+}
+
+# Arrête le rafraîchissement
+
+arrete_barre() {
+  if [ -n "$TICKER" ]; then kill "$TICKER" 2>/dev/null; wait "$TICKER" 2>/dev/null; TICKER=""; fi
+  efface_barre
 }
 
 # Efface la barre
@@ -322,9 +348,10 @@ main() {
 
   for v in "${fichiers[@]}"; do
     n=$((n+1))
-    barre "$fait" "$total" "$n" "$nt" "$(basename "$v")"
+    etape "⏳ démarrage"
+    demarre_barre "$fait" "$total" "$n" "$nt" "$(basename "$v")" "$(date +%s)"
     check_file "$v" > "$TMP/sortie"
-    efface_barre
+    arrete_barre
     ecrire "$TMP/sortie"
     fait=$(( fait + $(taille_fichier "$v") ))
   done

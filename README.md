@@ -121,7 +121,13 @@ tail -f /chemin/du/script/rapport_soustitres.txt
 
 ## 📄 Résultat
 
-Une barre de progression s'affiche pendant l'analyse, puis le rapport `rapport_soustitres.txt` est enregistré :
+Pendant l'analyse, une barre de progression se met à jour chaque seconde avec l'étape en cours et le temps passé sur le fichier :
+
+```
+[#######--------]  47% 315/670 reste ~00:24:10 | 🔎 décodage 00:00:12 | Avatar.mkv
+```
+
+Chaque résultat s'affiche dès que son fichier est terminé. Le rapport `rapport_soustitres.txt` est enregistré :
 
 - **dans le dossier du script**, même si le script est lancé depuis un autre dossier ou via un lien ;
 - si ce dossier n'est pas accessible en écriture : dans le dossier personnel, sinon dans `/tmp`, avec un message conseillant de relancer le script avec `sudo` ;
