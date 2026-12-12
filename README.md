@@ -6,13 +6,13 @@ Il ne se contente pas de lire les métadonnées : il **décode chaque piste de s
 
 ## 🔍 Ce que le script détecte
 
-- 🗑️ Pistes de sous-titres déclarées mais vides ou corrompues
-- ✂️ Sous-titres qui s'arrêtent avant la fin du film
-- 🌍 Pistes « forcées » uniquement (seuls les passages en langue étrangère sont traduits)
-- 🇫🇷 Absence de sous-titres dans la langue principale (français par défaut)
-- 🔤 Texte avec un encodage cassé (`Ã©` à la place de `é`)
-- 🚫 Films en langue étrangère sans aucun sous-titre
-- 🔢 Numérotation d'épisodes mal formée (`E010`, `E1`, `EP1`)
+- Pistes de sous-titres déclarées mais vides ou corrompues
+- Sous-titres qui s'arrêtent avant la fin du film
+- Pistes « forcées » uniquement (seuls les passages en langue étrangère sont traduits)
+- Absence de sous-titres dans la langue principale (français par défaut)
+- Texte avec un encodage cassé (`Ã©` à la place de `é`)
+- Films en langue étrangère sans aucun sous-titre
+- Numérotation d'épisodes mal formée (`E010`, `E1`, `EP1`)
 
 Les films dont l'audio est uniquement en français ne sont pas signalés : ils n'ont pas besoin de sous-titres.
 
@@ -32,14 +32,14 @@ Logiciels nécessaires :
 
 Les autres outils utilisés (`awk`, `grep`, `sed`, `find`, `sort`…) sont présents d'origine sur Linux et macOS.
 
-### 🐧 Debian / Ubuntu
+### Debian / Ubuntu
 
 ```bash
 sudo apt update
 sudo apt install bash git ffmpeg
 ```
 
-### 🎩 Fedora
+### Fedora
 
 ```bash
 sudo dnf install bash git ffmpeg
@@ -52,13 +52,13 @@ sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-releas
 sudo dnf install ffmpeg --allowerasing
 ```
 
-### 🏔️ Arch / Manjaro
+### Arch / Manjaro
 
 ```bash
 sudo pacman -S --needed bash git ffmpeg
 ```
 
-### 🍎 macOS
+### macOS
 
 Installer Homebrew (une seule fois), puis les logiciels :
 
@@ -67,7 +67,7 @@ Installer Homebrew (une seule fois), puis les logiciels :
 brew install git ffmpeg
 ```
 
-### 🗄️ NAS (ZimaOS, Synology, Unraid…)
+### NAS (ZimaOS, Synology, Unraid…)
 
 `bash` et `git` sont généralement déjà présents. Vérifier si `ffmpeg` l'est aussi :
 
@@ -78,7 +78,7 @@ ffprobe -version
 
 S'il manque, l'installer depuis le centre d'applications ou de paquets du NAS.
 
-### ✅ Vérification
+### Vérification
 
 ```bash
 bash --version
@@ -130,33 +130,45 @@ Une barre de progression s'affiche pendant l'analyse, puis le rapport `rapport_s
 Les chemins exacts sont affichés à la fin :
 
 ```
-Rapport enregistré : /DATA/raid/Jellyfin/rapport_soustitres.txt
-Copie de secours : /tmp/rapport_soustitres.txt
+📄 Rapport enregistré : /DATA/raid/Jellyfin/rapport_soustitres.txt
+💾 Copie de secours : /tmp/rapport_soustitres.txt
 ```
 
 Exemple de rapport :
 
 ```
-[PROBLÈME]  Drive.mkv
-    ✗ aucun sous-titre, ni intégré ni externe, alors que l'audio n'est pas en français (audio : eng)
-[PROBLÈME]  Ballerina.mkv
-    ✗ aucune piste complète : seulement des pistes forcées (fre), les dialogues ne sont pas sous-titrés
-[INCOMPLET] Game Of Thrones S07E01.mkv — sous-titres : eng fre(forcée:12)
-    ! pas de sous-titres français complets (seulement une piste forcée)
-[OK]        Avatar.mkv — sous-titres : eng fre
-[OK]        Les Tontons Flingueurs.mkv — sous-titres : aucun
-    ℹ audio uniquement en français : pas de sous-titres nécessaires
+🎬 Vérification des sous-titres — 12/12/2026 23:38
 
-==================== RÉSUMÉ ====================
-Bilan : 224 OK, 12 incomplet(s), 36 avec problème(s), 30 avec remarque(s) — durée 00:47:10
+❌ [PROBLÈME]  Drive.mkv
+    🔴 aucun sous-titre, ni intégré ni externe, alors que l'audio n'est pas en français (audio : eng)
+❌ [PROBLÈME]  Ballerina.mkv
+    🔴 aucune piste complète : seulement des pistes forcées (fre), les dialogues ne sont pas sous-titrés
+🟠 [INCOMPLET] Game Of Thrones S07E01.mkv — sous-titres : eng fre(forcée:12)
+    ⚠️  pas de sous-titres français complets (seulement une piste forcée)
+✅ [OK]        Avatar.mkv — sous-titres : eng fre
+✅ [OK]        Les Tontons Flingueurs.mkv — sous-titres : aucun
+    💡 audio uniquement en français : pas de sous-titres nécessaires
+
+==================== 📊 RÉSUMÉ ====================
+Bilan : ✅ 224 OK, 🟠 12 incomplet(s), ❌ 36 avec problème(s), 💡 30 avec remarque(s) — ⏱️  durée 00:47:10
+
+❌ À corriger en priorité (PROBLÈME) :
+  - Drive.mkv
+  - Ballerina.mkv
+
+🟠 Il manque les sous-titres français (INCOMPLET) :
+  - Game Of Thrones S07E01.mkv
 ```
 
-| Verdict | Signification |
+| Symbole | Signification |
 |---|---|
 | ✅ `OK` | Sous-titres complets dans la langue principale, ou audio déjà en français |
 | 🟠 `INCOMPLET` | Sous-titres utilisables, mais pas dans la langue principale |
 | ❌ `PROBLÈME` | Aucun sous-titre complet, piste vide, corrompue ou coupée, encodage cassé |
-| `ℹ` | Remarque sans gravité (langue secondaire absente, nommage…) |
+| 🔴 | Détail d'un problème |
+| ⚠️ | Détail de ce qui manque (fichier incomplet) |
+| 💡 | Remarque sans gravité (langue secondaire absente, nommage…) |
+| ❓ `INTROUVABLE` | Fichier ou dossier donné en argument qui n'existe pas |
 
 ## ⚙️ Configuration
 

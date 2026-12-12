@@ -248,18 +248,18 @@ check_file() {
 
   if [ ${#problemes[@]} -gt 0 ]; then
     nb_pb=$((nb_pb+1)); liste_pb+=("$base")
-    echo "[PROBLÈME]  $base"
+    echo "❌ [PROBLÈME]  $base"
   elif [ ${#incomplets[@]} -gt 0 ]; then
     nb_inc=$((nb_inc+1)); liste_inc+=("$base")
-    echo "[INCOMPLET] $base — sous-titres : ${pistes[*]:-aucun}"
+    echo "🟠 [INCOMPLET] $base — sous-titres : ${pistes[*]:-aucun}"
   else
     nb_ok=$((nb_ok+1))
-    echo "[OK]        $base — sous-titres : ${pistes[*]:-aucun}"
+    echo "✅ [OK]        $base — sous-titres : ${pistes[*]:-aucun}"
   fi
   local p
-  for p in "${problemes[@]}";  do echo "    ✗ $p"; done
-  for p in "${incomplets[@]}"; do echo "    ! $p"; done
-  for p in "${infos[@]}";      do echo "    ℹ $p"; done
+  for p in "${problemes[@]}";  do echo "    🔴 $p"; done
+  for p in "${incomplets[@]}"; do echo "    ⚠️  $p"; done
+  for p in "${infos[@]}";      do echo "    💡 $p"; done
   [ ${#infos[@]} -gt 0 ] && nb_info=$((nb_info+1))
   return 0
 }
@@ -295,7 +295,7 @@ main() {
   # En-tête du rapport
 
   : > "$RAPPORT"
-  { echo "Vérification des sous-titres — $(date '+%d/%m/%Y %H:%M')"; echo; } | ecrire
+  { echo "🎬 Vérification des sous-titres — $(date '+%d/%m/%Y %H:%M')"; echo; } | ecrire
 
   # Liste des vidéos
 
@@ -308,7 +308,7 @@ main() {
     elif [ -f "$arg" ]; then
       fichiers+=("$arg")
     else
-      echo "[INTROUVABLE] $arg" | ecrire
+      echo "❓ [INTROUVABLE] $arg" | ecrire
     fi
   done
 
@@ -334,14 +334,14 @@ main() {
 
   {
     echo
-    echo "==================== RÉSUMÉ ===================="
-    echo "Bilan : $nb_ok OK, $nb_inc incomplet(s), $nb_pb avec problème(s), $nb_info avec remarque(s) — durée $(hms $(( $(date +%s) - DEBUT )))"
+    echo "==================== 📊 RÉSUMÉ ===================="
+    echo "Bilan : ✅ $nb_ok OK, 🟠 $nb_inc incomplet(s), ❌ $nb_pb avec problème(s), 💡 $nb_info avec remarque(s) — ⏱️  durée $(hms $(( $(date +%s) - DEBUT )))"
     if [ ${#liste_pb[@]} -gt 0 ]; then
-      echo; echo "À corriger en priorité (PROBLÈME) :"
+      echo; echo "❌ À corriger en priorité (PROBLÈME) :"
       printf '  - %s\n' "${liste_pb[@]}"
     fi
     if [ ${#liste_inc[@]} -gt 0 ]; then
-      echo; echo "Il manque les sous-titres $(nom_langue "$LANGUE_PRINCIPALE") (INCOMPLET) :"
+      echo; echo "🟠 Il manque les sous-titres $(nom_langue "$LANGUE_PRINCIPALE") (INCOMPLET) :"
       printf '  - %s\n' "${liste_inc[@]}"
     fi
   } | ecrire
@@ -351,18 +351,18 @@ main() {
 
 [ $# -eq 0 ] && { echo "Usage : bash $0 fichier.mkv [...] | dossier"; exit 1; }
 for outil in ffprobe ffmpeg; do
-  command -v "$outil" >/dev/null || { echo "$outil n'est pas installé (paquet « ffmpeg »)"; exit 1; }
+  command -v "$outil" >/dev/null || { echo "❌ $outil n'est pas installé (paquet « ffmpeg »)"; exit 1; }
 done
-[ -n "$RAPPORT" ] || { echo "Aucun dossier accessible en écriture pour le rapport" >&2; exit 1; }
+[ -n "$RAPPORT" ] || { echo "❌ Aucun dossier accessible en écriture pour le rapport" >&2; exit 1; }
 main "$@"
 
 # Fin
 
 if [ -s "$RAPPORT" ]; then
   echo
-  echo "Rapport enregistré : $RAPPORT"
+  echo "📄 Rapport enregistré : $RAPPORT"
   if [ "$(dirname "$RAPPORT")" != "$DOSSIER_SCRIPT" ]; then
-    echo "(dossier du script $DOSSIER_SCRIPT non accessible en écriture, rapport placé ailleurs : relance le script avec sudo)"
+    echo "⚠️  (dossier du script $DOSSIER_SCRIPT non accessible en écriture, rapport placé ailleurs : relance le script avec sudo)"
   fi
 
   # Copie de secours dans /tmp
@@ -370,11 +370,11 @@ if [ -s "$RAPPORT" ]; then
   SECOURS="${TMPDIR:-/tmp}"; SECOURS="${SECOURS%/}/rapport_soustitres.txt"
   if [ "$RAPPORT" != "$SECOURS" ]; then
     if cp "$RAPPORT" "$SECOURS" 2>/dev/null && chmod a+r "$SECOURS" 2>/dev/null; then
-      echo "Copie de secours : $SECOURS"
+      echo "💾 Copie de secours : $SECOURS"
     else
-      echo "Copie de secours impossible dans $SECOURS" >&2
+      echo "⚠️  Copie de secours impossible dans $SECOURS" >&2
     fi
   fi
 else
-  echo "ATTENTION : impossible d'écrire le rapport ($RAPPORT)" >&2
+  echo "❌ ATTENTION : impossible d'écrire le rapport ($RAPPORT)" >&2
 fi
